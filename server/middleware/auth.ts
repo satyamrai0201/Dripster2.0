@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import type { User } from "@shared/schema";
-import { verifyFirebaseIdToken } from "../auth/firebaseIdToken";
-import { storage } from "../storage";
+import { verifyFirebaseIdToken } from "../auth/firebaseIdToken.js";
+import { storage } from "../storage.js";
 
 type AuthenticatedRequest = Request & { user?: User };
 class InvalidTokenError extends Error {}

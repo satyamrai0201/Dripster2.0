@@ -7,11 +7,11 @@ import type {
   Address, InsertAddress
 } from "@shared/schema";
 import { randomUUID } from "node:crypto";
-import { Gender, ProductCategory, Size } from "../client/src/types";
-import { getProductsData } from "./data/products";
-import type { FirebaseIdentity } from "./auth/firebaseIdToken";
-import { SupabaseStorage } from "./supabaseStorage";
-import "./env";
+import type { Gender, ProductCategory, Size } from "../client/src/types";
+import { getProductsData } from "./data/products.js";
+import type { FirebaseIdentity } from "./auth/firebaseIdToken.js";
+import { SupabaseStorage } from "./supabaseStorage.js";
+import "./env.js";
 
 // Define the storage interface with all needed methods
 export interface IStorage {

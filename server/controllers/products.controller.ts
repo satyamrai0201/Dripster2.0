@@ -1,9 +1,9 @@
 import express from "express";
 import { z } from "zod";
-import { insertProductSchema } from "@shared/schema";
-import { storage } from "../storage";
-import { isAdmin, optionalAuth } from "../middleware/auth";
-import { sanitizeSearchQuery } from "../utils/formatter";
+import { insertProductSchema } from "../../shared/schema.js";
+import { storage } from "../storage.js";
+import { isAdmin, optionalAuth } from "../middleware/auth.js";
+import { sanitizeSearchQuery } from "../utils/formatter.js";
 
 const router = express.Router();
 

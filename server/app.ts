@@ -1,6 +1,6 @@
-import "./env";
+import "./env.js";
 import express, { type NextFunction, type Request, type Response } from "express";
-import { registerRoutes } from "./routes";
+import { registerRoutes } from "./routes.js";
 
 export const app = express();
 app.use(express.json());

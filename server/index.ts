@@ -1,6 +1,6 @@
 import { createServer } from "http";
-import app from "./app";
-import { setupVite, serveStatic, log } from "./vite";
+import app from "./app.js";
+import { setupVite, serveStatic, log } from "./vite.js";
 
 const server = createServer(app);
 

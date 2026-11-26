@@ -1,6 +1,6 @@
 import express from "express";
-import { insertAddressSchema } from "@shared/schema";
-import { storage } from "../storage";
+import { insertAddressSchema } from "../../shared/schema.js";
+import { storage } from "../storage.js";
 
 const router = express.Router();
 const owner = (req: express.Request) => String((req.user as { id: string }).id);

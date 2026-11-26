@@ -1,4 +1,4 @@
-import { InsertProduct } from "@shared/schema";
+import type { InsertProduct } from "../../shared/schema.js";
 
 export function getProductsData(): InsertProduct[] {
   return [

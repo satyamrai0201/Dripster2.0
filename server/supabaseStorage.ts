@@ -5,8 +5,8 @@ import type {
   InsertWardrobeItem, Order, Product, User, WishlistItem, WardrobeItem,
 } from "@shared/schema";
 import type { Gender, ProductCategory, Size } from "../client/src/types";
-import type { FirebaseIdentity } from "./auth/firebaseIdToken";
-import type { IStorage } from "./storage";
+import type { FirebaseIdentity } from "./auth/firebaseIdToken.js";
+import type { IStorage } from "./storage.js";
 
 function toDatabase(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(toDatabase);

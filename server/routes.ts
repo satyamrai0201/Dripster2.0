@@ -1,12 +1,12 @@
 import type { Express } from "express";
 import express from "express";
-import { authRoutes } from "./controllers/auth.controller";
-import { productRoutes } from "./controllers/products.controller";
-import { orderRoutes } from "./controllers/orders.controller";
-import { wishlistRoutes } from "./controllers/wishlist.controller";
-import { wardrobeRoutes } from "./controllers/wardrobe.controller";
-import { addressRoutes } from "./controllers/addresses.controller";
-import { isAuthenticated, isAdmin } from "./middleware/auth";
+import { authRoutes } from "./controllers/auth.controller.js";
+import { productRoutes } from "./controllers/products.controller.js";
+import { orderRoutes } from "./controllers/orders.controller.js";
+import { wishlistRoutes } from "./controllers/wishlist.controller.js";
+import { wardrobeRoutes } from "./controllers/wardrobe.controller.js";
+import { addressRoutes } from "./controllers/addresses.controller.js";
+import { isAuthenticated, isAdmin } from "./middleware/auth.js";
 
 export function registerRoutes(app: Express): void {
   // API Routes

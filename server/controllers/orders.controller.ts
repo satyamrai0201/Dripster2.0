@@ -1,7 +1,7 @@
 import express from "express";
-import { insertOrderSchema } from "@shared/schema";
-import { storage } from "../storage";
-import { isAdmin } from "../middleware/auth";
+import { insertOrderSchema } from "../../shared/schema.js";
+import { storage } from "../storage.js";
+import { isAdmin } from "../middleware/auth.js";
 
 const router = express.Router();
 
