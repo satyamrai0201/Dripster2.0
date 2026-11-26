@@ -1,20 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { formatPrice } from '@/lib/utils';
-import { useMutation } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 import { Helmet } from 'react-helmet-async';
-import { Product, Size } from '@/types';
-import { useAuth } from '@/context/AuthContext';
-
-// Define CartItem interface for local storage usage
-interface CartItem {
-  product: Product;
-  quantity: number;
-  size: Size;
-  color?: string;
-}
+import { useCart } from '@/context/CartContext';
 
 const VALID_COUPONS = {
   Drip15: 0.15,
@@ -24,97 +13,10 @@ const VALID_COUPONS = {
 
 export default function Cart() {
   const [, navigate] = useLocation();
-  const [couponCode, setCouponCode] = useState('');
+  const [couponCode, setCouponCode] = useState(() => localStorage.getItem('dripster-coupon') || '');
   const [isApplyingCoupon, setIsApplyingCoupon] = useState(false);
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const { toast } = useToast();
-  const { currentUser, showLoginPopup } = useAuth();
-  
-  // Load cart from localStorage on component mount
-  useEffect(() => {
-    try {
-      const cartString = localStorage.getItem('dripster-cart');
-      if (cartString) {
-        const cartData = JSON.parse(cartString);
-        setCartItems(cartData);
-      }
-    } catch (error) {
-      console.error("Error loading cart:", error);
-      toast({
-        title: "Error loading cart",
-        description: "There was a problem loading your cart",
-        variant: "destructive"
-      });
-    }
-  }, []);
-  
-  // Cart management functions
-  const removeFromCart = (productId: number, size: Size) => {
-    try {
-      const updatedCart = cartItems.filter(
-        item => !(item.product.id === productId && item.size === size)
-      );
-      setCartItems(updatedCart);
-      localStorage.setItem('dripster-cart', JSON.stringify(updatedCart));
-      
-      toast({
-        title: "Item removed",
-        description: "Item removed from your cart",
-      });
-    } catch (error) {
-      console.error("Error removing from cart:", error);
-      toast({
-        title: "Error",
-        description: "Failed to remove item from cart",
-        variant: "destructive"
-      });
-    }
-  };
-  
-  const updateQuantity = (productId: number, size: Size, quantity: number) => {
-    try {
-      // Validate quantity
-      if (quantity < 1) return;
-      
-      const updatedCart = cartItems.map(item => {
-        if (item.product.id === productId && item.size === size) {
-          // Check against stock
-          const maxQuantity = item.product.stock || 10;
-          const newQuantity = Math.min(quantity, maxQuantity);
-          return { ...item, quantity: newQuantity };
-        }
-        return item;
-      });
-      
-      setCartItems(updatedCart);
-      localStorage.setItem('dripster-cart', JSON.stringify(updatedCart));
-    } catch (error) {
-      console.error("Error updating quantity:", error);
-      toast({
-        title: "Error",
-        description: "Failed to update quantity",
-        variant: "destructive"
-      });
-    }
-  };
-  
-  const clearCart = () => {
-    try {
-      setCartItems([]);
-      localStorage.setItem('dripster-cart', JSON.stringify([]));
-      toast({
-        title: "Cart cleared",
-        description: "All items have been removed from your cart",
-      });
-    } catch (error) {
-      console.error("Error clearing cart:", error);
-      toast({
-        title: "Error",
-        description: "Failed to clear cart",
-        variant: "destructive"
-      });
-    }
-  };
+  const { cartItems, removeFromCart, updateQuantity, clearCart } = useCart();
   
   // Calculate cart totals
   const getCartSubtotal = () => {
@@ -148,42 +50,7 @@ export default function Cart() {
     return getCartSubtotal() - getCartDiscount() + getShippingCost() + getTaxAmount();
   };
   
-  // Authentication status (using localStorage for demo purposes)
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  
-  useEffect(() => {
-    // Check if user is logged in (simplified for demo)
-    const userString = localStorage.getItem('dripster-user');
-    setIsAuthenticated(!!userString);
-  }, []);
-
   const isEmpty = cartItems.length === 0;
-
-  // Checkout mutation
-  const checkoutMutation = useMutation({
-    mutationFn: async () => {
-      const response = await apiRequest('POST', '/api/orders', { 
-        items: cartItems,
-        couponCode: couponCode || undefined
-      });
-      return await response.json();
-    },
-    onSuccess: (data) => {
-      clearCart();
-      toast({
-        title: 'Order placed successfully!',
-        description: `Order #${data.id} has been placed.`,
-      });
-      navigate(`/order-confirmation/${data.id}`);
-    },
-    onError: (error: Error) => {
-      toast({
-        title: 'Checkout failed',
-        description: error.message || 'Unable to process your order. Please try again.',
-        variant: 'destructive',
-      });
-    }
-  });
 
   const handleCheckout = () => {
     if (cartItems.length === 0) {
@@ -195,11 +62,11 @@ export default function Cart() {
       return;
     }
 
-    if (!currentUser) {
-      showLoginPopup('purchase');
-      return;
-    }
-
+    localStorage.setItem('dripster-coupon', couponCode.trim());
+    localStorage.setItem('dripster-checkout-summary', JSON.stringify({
+      subtotal: getCartSubtotal(), discount: getCartDiscount(), shipping: getShippingCost(),
+      tax: getTaxAmount(), total: getCartTotal(), couponCode: couponCode.trim(),
+    }));
     navigate('/checkout/address');
   };
 
@@ -281,7 +148,7 @@ export default function Cart() {
                     </h3>
                     <button 
                       className="text-primary text-sm hover:underline"
-                      onClick={clearCart}
+                      onClick={() => clearCart()}
                     >
                       Clear Cart
                     </button>
@@ -413,9 +280,9 @@ export default function Cart() {
               <button 
                 className="w-full py-3 rounded-full font-montserrat font-semibold mt-4 bg-primary hover:bg-[#e03535] text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed transform hover:-translate-y-1 hover:shadow-lg transition-all duration-300"
                 onClick={handleCheckout}
-                disabled={checkoutMutation.isPending}
+                disabled={isEmpty}
               >
-                {checkoutMutation.isPending ? 'Processing...' : 'Proceed to Checkout'}
+                Proceed to Checkout
               </button>
               
               <div className="flex items-center justify-center mt-6 text-sm text-[#BBBBBB]">

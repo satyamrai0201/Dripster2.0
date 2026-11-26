@@ -1,5 +1,4 @@
 // In your ProductDetail.tsx component
-import useProtectedPurchase from '@/hooks/useProtectedPurchase';
 import { useState, useEffect } from 'react';
 import { useParams, useLocation } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +12,8 @@ import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/lib/supabaseClient';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from '@/context/AuthContext';
+import { useWishlist } from '@/context/WishlistContext';
+import { useCart } from '@/context/CartContext';
 import Avatar from '@/components/ui/avatar';
 
 interface Review {
@@ -31,10 +32,10 @@ export default function ProductDetail() {
   const [selectedImage, setSelectedImage] = useState(0);
   const [selectedSize, setSelectedSize] = useState<Size | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const [isFavorite, setIsFavorite] = useState(false);
   const { toast } = useToast();
-  const { attemptPurchase, attemptWishlist } = useProtectedPurchase();
   const { currentUser } = useAuth();
+  const { isInWishlist, toggleWishlist } = useWishlist();
+  const { addToCart } = useCart();
 
   // Fetch product details
   const { data: product, isLoading, error } = useQuery<Product | null>({
@@ -50,6 +51,7 @@ export default function ProductDetail() {
     },
     enabled: !!id,
   });
+  const isFavorite = product ? isInWishlist(product.id) : false;
 
   // Fetch similar products
   const { data: similarProducts } = useQuery<Product[]>({
@@ -57,137 +59,16 @@ export default function ProductDetail() {
     enabled: !!product,
   });
 
-  // Local storage wishlist functionality
-  const isInWishlist = (productId: number): boolean => {
-    try {
-      const wishlistString = localStorage.getItem('dripster-wishlist');
-      if (!wishlistString) return false;
-
-      const wishlist: Product[] = JSON.parse(wishlistString);
-      return wishlist.some(item => item.id === productId);
-    } catch (error) {
-      console.error("Error checking wishlist:", error);
-      return false;
-    }
-  };
-
-  const toggleWishlist = (productToToggle: Product) => {
-    if (!attemptWishlist()) {
-      return; // Login popup will appear automatically
-    }
-    try {
-      // Get existing wishlist from local storage
-      const wishlistString = localStorage.getItem('dripster-wishlist');
-      let wishlist: Product[] = wishlistString ? JSON.parse(wishlistString) : [];
-
-      const exists = wishlist.some(item => item.id === productToToggle.id);
-
-      if (exists) {
-        // Remove from wishlist
-        wishlist = wishlist.filter(item => item.id !== productToToggle.id);
-        setIsFavorite(false);
-        toast({
-          title: "Removed from wishlist",
-          description: `${productToToggle.name} removed from your wishlist`,
-        });
-      } else {
-        // Add to wishlist
-        wishlist.push(productToToggle);
-        setIsFavorite(true);
-        toast({
-          title: "Added to wishlist",
-          description: `${productToToggle.name} added to your wishlist`,
-        });
-      }
-
-      // Save updated wishlist back to local storage
-      localStorage.setItem('dripster-wishlist', JSON.stringify(wishlist));
-    } catch (error) {
-      console.error("Error managing wishlist:", error);
-      toast({
-        title: "Wishlist Error",
-        description: "Failed to update wishlist",
-        variant: "destructive"
-      });
-    }
-  };
-
-  // Local storage cart functionality
-  const addToCart = (productToAdd: Product, qty: number, size: Size) => {
-    try {
-      if (!size) {
-        toast({
-          title: "Size required",
-          description: "Please select a size before adding to cart",
-          variant: "destructive"
-        });
-        return;
-      }
-
-      // Get existing cart from local storage
-      const cartString = localStorage.getItem('dripster-cart');
-      let cart = cartString ? JSON.parse(cartString) : [];
-
-      // Check if product with same size already exists in cart
-      const existingItemIndex = cart.findIndex(
-        (item: any) => item.product.id === productToAdd.id && item.size === size
-      );
-
-      if (existingItemIndex >= 0) {
-        // Update quantity if already in cart
-        cart[existingItemIndex].quantity += qty;
-      } else {
-        // Add new item to cart
-        cart.push({
-          product: productToAdd,
-          quantity: qty,
-          size,
-          color: undefined
-        });
-      }
-
-      // Save updated cart back to local storage
-      localStorage.setItem('dripster-cart', JSON.stringify(cart));
-
-      toast({
-        title: "Added to cart",
-        description: `${productToAdd.name} (Size: ${size}) added to your cart`,
-      });
-    } catch (error) {
-      console.error("Error managing cart:", error);
-      toast({
-        title: "Cart Error",
-        description: "Failed to add item to cart",
-        variant: "destructive"
-      });
-    }
-  };
-
-  // Update favorite status when product changes
-  useEffect(() => {
-    if (product) {
-      setIsFavorite(isInWishlist(product.id));
-    }
-  }, [id, product]);
-
   // Handle adding to cart
   const handleAddToCart = () => {
-    if (attemptPurchase()) {
-      if (product && selectedSize) {
-        addToCart(product, quantity, selectedSize);
-      }
-      // If not logged in, login popup will appear automatically
-    }
+    if (product && selectedSize) addToCart(product, quantity, selectedSize);
   };
 
   // Handle buy now
   const handleBuyNow = () => {
-    if (attemptPurchase()) {
-      if (product && selectedSize) {
-        addToCart(product, quantity, selectedSize);
-        navigate('/cart');
-      }
-      // If not logged in, login popup will appear automatically
+    if (product && selectedSize) {
+      addToCart(product, quantity, selectedSize);
+      navigate('/cart');
     }
   };
 

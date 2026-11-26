@@ -7,7 +7,7 @@ interface CartContextType {
   addToCart: (product: Product, quantity: number, size: Size, color?: string) => void;
   removeFromCart: (productId: number, size: Size) => void;
   updateQuantity: (productId: number, size: Size, quantity: number) => void;
-  clearCart: () => void;
+  clearCart: (showToast?: boolean) => void;
   getCartTotal: () => number;
   getItemsCount: () => number;
   getCartSubtotal: () => number;
@@ -102,18 +102,20 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
     setCartItems(prevItems => 
       prevItems.map(item => 
         item.product.id === productId && item.size === size
-          ? { ...item, quantity }
+          ? { ...item, quantity: Math.min(quantity, item.product.stock || 10) }
           : item
       )
     );
   };
 
-  const clearCart = () => {
+  const clearCart = (showToast = true) => {
     setCartItems([]);
-    toast({
-      title: "Cart cleared",
-      description: "All items have been removed from your cart",
-    });
+    if (showToast) {
+      toast({
+        title: "Cart cleared",
+        description: "All items have been removed from your cart",
+      });
+    }
   };
 
   const getCartTotal = () => {

@@ -1,8 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Link } from "wouter";
-import { Product, Size } from "@/types";
+import { Product } from "@/types";
 import { formatPrice } from "@/lib/utils";
-import { useToast } from "@/hooks/use-toast";
+import { useWishlist } from "@/context/WishlistContext";
+import { useCart } from "@/context/CartContext";
 
 interface Review {
   id: string;
@@ -243,105 +244,10 @@ const preWrittenReviews: Record<string, Review[]> = {
 };
 
 export function ProductCard({ product }: ProductCardProps) {
-  const { toast } = useToast();
   const [isHovered, setIsHovered] = useState(false);
-  const [isFavorite, setIsFavorite] = useState(false);
-  
-  // Local storage wishlist functionality
-  const toggleWishlist = (product: Product) => {
-    try {
-      // Get existing wishlist from local storage
-      const wishlistString = localStorage.getItem('dripster-wishlist');
-      let wishlist: Product[] = wishlistString ? JSON.parse(wishlistString) : [];
-      
-      // Check if product is already in wishlist
-      const isInWishlist = wishlist.some(item => item.id === product.id);
-      
-      if (isInWishlist) {
-        // Remove from wishlist
-        wishlist = wishlist.filter(item => item.id !== product.id);
-        setIsFavorite(false);
-        toast({
-          title: "Removed from wishlist",
-          description: `${product.name} removed from your wishlist`,
-        });
-      } else {
-        // Add to wishlist
-        wishlist.push(product);
-        setIsFavorite(true);
-        toast({
-          title: "Added to wishlist",
-          description: `${product.name} added to your wishlist`,
-        });
-      }
-      
-      // Save updated wishlist back to local storage
-      localStorage.setItem('dripster-wishlist', JSON.stringify(wishlist));
-    } catch (error) {
-      console.error("Error managing wishlist:", error);
-      toast({
-        title: "Wishlist Error",
-        description: "Failed to update wishlist",
-        variant: "destructive"
-      });
-    }
-  };
-  
-  // Check if product is in wishlist on component mount
-  useEffect(() => {
-    try {
-      const wishlistString = localStorage.getItem('dripster-wishlist');
-      if (wishlistString) {
-        const wishlist: Product[] = JSON.parse(wishlistString);
-        setIsFavorite(wishlist.some(item => item.id === product.id));
-      }
-    } catch (error) {
-      console.error("Error checking wishlist:", error);
-    }
-  }, [product.id]);
-  
-  // Local storage cart functionality
-  const addToCart = (product: Product, quantity: number, size: Size) => {
-    try {
-      // Get existing cart from local storage
-      const cartString = localStorage.getItem('dripster-cart');
-      let cart = cartString ? JSON.parse(cartString) : [];
-      
-      // Check if product with same size already exists in cart
-      const existingItemIndex = cart.findIndex(
-        (item: any) => item.product.id === product.id && item.size === size
-      );
-      
-      if (existingItemIndex >= 0) {
-        // Update quantity if already in cart
-        cart[existingItemIndex].quantity += quantity;
-      } else {
-        // Add new item to cart
-        cart.push({
-          product,
-          quantity,
-          size,
-          // Use a default color (assuming the product doesn't have colors property)
-          color: undefined
-        });
-      }
-      
-      // Save updated cart back to local storage
-      localStorage.setItem('dripster-cart', JSON.stringify(cart));
-      
-      toast({
-        title: "Added to cart",
-        description: `${product.name} (Size: ${size}) added to your cart`,
-      });
-    } catch (error) {
-      console.error("Error managing cart:", error);
-      toast({
-        title: "Cart Error",
-        description: "Failed to add item to cart",
-        variant: "destructive"
-      });
-    }
-  };
+  const { isInWishlist, toggleWishlist } = useWishlist();
+  const { addToCart } = useCart();
+  const isFavorite = isInWishlist(product.id);
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.preventDefault();

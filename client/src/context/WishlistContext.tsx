@@ -1,9 +1,6 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { Product } from '@/types';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { Product } from '@/types';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from './AuthContext';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiRequest } from '@/lib/queryClient';
 
 interface WishlistContextType {
   wishlist: Product[];
@@ -14,203 +11,70 @@ interface WishlistContextType {
   toggleWishlist: (product: Product) => void;
 }
 
-// Default values to avoid undefined checks
-const defaultWishlistContext: WishlistContextType = {
+const WishlistContext = createContext<WishlistContextType>({
   wishlist: [],
   isLoading: false,
   addToWishlist: () => {},
   removeFromWishlist: () => {},
   isInWishlist: () => false,
-  toggleWishlist: () => {}
-};
+  toggleWishlist: () => {},
+});
 
-const WishlistContext = createContext<WishlistContextType>(defaultWishlistContext);
+function readWishlist(): Product[] {
+  try {
+    const stored = localStorage.getItem('dripster-wishlist');
+    const parsed = stored ? JSON.parse(stored) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeWishlist(products: Product[]): void {
+  localStorage.setItem('dripster-wishlist', JSON.stringify(products));
+  window.dispatchEvent(new CustomEvent('dripster:wishlist-updated'));
+}
 
 export const WishlistProvider = ({ children }: { children: ReactNode }) => {
-  const [wishlist, setWishlist] = useState<Product[]>([]);
+  const [wishlist, setWishlist] = useState<Product[]>(readWishlist);
   const { toast } = useToast();
-  const { currentUser } = useAuth();
-  const isAuthenticated = Boolean(currentUser);
-  const [isLoading, setIsLoading] = useState(true);
-  
-  const queryClient = useQueryClient();
 
-  // Keep a local copy available immediately, including while Firebase restores auth.
   useEffect(() => {
-    loadFromLocalStorage();
+    const refresh = () => setWishlist(readWishlist());
+    window.addEventListener('dripster:wishlist-updated', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('dripster:wishlist-updated', refresh);
+      window.removeEventListener('storage', refresh);
+    };
   }, []);
-  
-  // Function to load wishlist from localStorage
-  const loadFromLocalStorage = () => {
-    try {
-      const localWishlist = localStorage.getItem('dripster-wishlist');
-      if (localWishlist) {
-        setWishlist(JSON.parse(localWishlist));
-      }
-      setIsLoading(false);
-    } catch (error) {
-      console.error('Error loading wishlist from localStorage:', error);
-      setIsLoading(false);
-    }
-  };
-  
-  // Get wishlist items from server if user is authenticated
-  const { data } = useQuery({
-    queryKey: ['/api/wishlist'],
-    enabled: isAuthenticated
-  });
-  
-  // Update wishlist when server data changes
-  useEffect(() => {
-    if (data) {
-      setWishlist(data as Product[]);
-      setIsLoading(false);
-    }
-  }, [data]);
-
-  // Add to wishlist mutation
-  const addToWishlistMutation = useMutation({
-    mutationFn: async (productId: number) => {
-      const response = await apiRequest('POST', '/api/wishlist', { productId });
-      return await response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/wishlist'] });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: 'Failed to add to wishlist',
-        description: error.message || 'Please try again',
-        variant: 'destructive',
-      });
-    }
-  });
-
-  // Remove from wishlist mutation
-  const removeFromWishlistMutation = useMutation({
-    mutationFn: async (productId: number) => {
-      const response = await apiRequest('DELETE', `/api/wishlist/${productId}`, {});
-      return await response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/wishlist'] });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: 'Failed to remove from wishlist',
-        description: error.message || 'Please try again',
-        variant: 'destructive',
-      });
-    }
-  });
-
-  // Local wishlist for non-authenticated users
-  useEffect(() => {
-    if (!isAuthenticated) {
-      const localWishlist = localStorage.getItem('dripster-wishlist');
-      if (localWishlist) {
-        setWishlist(JSON.parse(localWishlist));
-      }
-    }
-  }, [isAuthenticated]);
-
-  // Sync local wishlist to server when user authenticates
-  useEffect(() => {
-    if (isAuthenticated && currentUser) {
-      const localWishlist = localStorage.getItem('dripster-wishlist');
-      if (localWishlist) {
-        const localItems = JSON.parse(localWishlist) as Product[];
-        
-        // Clear local storage now that we've logged in
-        localStorage.removeItem('dripster-wishlist');
-        
-        // Add any local wishlist items to server if they don't exist there
-        localItems.forEach(item => {
-          if (!wishlist.some(w => w.id === item.id)) {
-            addToWishlistMutation.mutate(item.id);
-          }
-        });
-      }
-    }
-  }, [isAuthenticated, currentUser]);
 
   const addToWishlist = (product: Product) => {
-    if (isAuthenticated) {
-      addToWishlistMutation.mutate(product.id);
-      
-      // Optimistically update the UI
-      setWishlist(prev => {
-        if (!prev.some(item => item.id === product.id)) {
-          return [...prev, product];
-        }
-        return prev;
-      });
-    } else {
-      // Store in local storage if not authenticated
-      setWishlist(prev => {
-        if (!prev.some(item => item.id === product.id)) {
-          const newWishlist = [...prev, product];
-          localStorage.setItem('dripster-wishlist', JSON.stringify(newWishlist));
-          return newWishlist;
-        }
-        return prev;
-      });
-    }
-    
-    toast({
-      title: "Added to wishlist",
-      description: `${product.name} added to your wishlist`,
-    });
+    if (wishlist.some(item => item.id === product.id)) return;
+    const updated = [...wishlist, product];
+    writeWishlist(updated);
+    setWishlist(updated);
+    toast({ title: 'Added to wishlist', description: `${product.name} saved for later.` });
   };
 
   const removeFromWishlist = (productId: number) => {
-    if (isAuthenticated) {
-      removeFromWishlistMutation.mutate(productId);
-      
-      // Optimistically update the UI
-      setWishlist(prev => prev.filter(item => item.id !== productId));
-    } else {
-      // Remove from local storage if not authenticated
-      setWishlist(prev => {
-        const newWishlist = prev.filter(item => item.id !== productId);
-        localStorage.setItem('dripster-wishlist', JSON.stringify(newWishlist));
-        return newWishlist;
-      });
-    }
-    
-    const productName = wishlist.find(item => item.id === productId)?.name || 'Item';
-    toast({
-      title: "Removed from wishlist",
-      description: `${productName} removed from your wishlist`,
-    });
+    const product = wishlist.find(item => item.id === productId);
+    const updated = wishlist.filter(item => item.id !== productId);
+    writeWishlist(updated);
+    setWishlist(updated);
+    if (product) toast({ title: 'Removed from wishlist', description: `${product.name} was removed.` });
   };
 
-  const isInWishlist = (productId: number) => {
-    return wishlist.some(item => item.id === productId);
-  };
-
-  const toggleWishlist = (product: Product) => {
-    if (isInWishlist(product.id)) {
-      removeFromWishlist(product.id);
-    } else {
-      addToWishlist(product);
-    }
-  };
+  const isInWishlist = (productId: number) => wishlist.some(item => item.id === productId);
+  const toggleWishlist = (product: Product) => isInWishlist(product.id)
+    ? removeFromWishlist(product.id)
+    : addToWishlist(product);
 
   return (
-    <WishlistContext.Provider value={{
-      wishlist,
-      isLoading,
-      addToWishlist,
-      removeFromWishlist,
-      isInWishlist,
-      toggleWishlist
-    }}>
+    <WishlistContext.Provider value={{ wishlist, isLoading: false, addToWishlist, removeFromWishlist, isInWishlist, toggleWishlist }}>
       {children}
     </WishlistContext.Provider>
   );
 };
 
-export const useWishlist = (): WishlistContextType => {
-  return useContext(WishlistContext);
-};
+export const useWishlist = (): WishlistContextType => useContext(WishlistContext);

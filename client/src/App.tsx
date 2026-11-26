@@ -106,7 +106,7 @@ function AppContent() {
           <Route path="/profile" component={ProfilePage} />
           <Route path="/checkout-payment" component={CheckoutPayment} />
           <Route path="/checkout/address" component={CheckoutAddress} />
-          <Route path="/order-success" component={OrderSuccess} />
+          <Route path="/order-success" component={() => <OrderSuccess />} />
           <Route path="/drip-assistant" component={DripAssistant} />
          
 

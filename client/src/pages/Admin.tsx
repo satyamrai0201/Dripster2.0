@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 import { Helmet } from 'react-helmet-async';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Product, Order, Gender, ProductCategory, Size } from '@/types';
+import { Product, Gender, ProductCategory, Size } from '@/types';
 import { formatPrice, formatDate } from '@/lib/utils';
+import { loadOrders, saveOrders, type SavedOrder } from '@/lib/customerStorage';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -63,6 +64,7 @@ const productSchema = z.object({
 export default function Admin() {
   const { isAuthenticated, user } = useAuth();
   const [activeTab, setActiveTab] = useState('products');
+  const [orders, setOrders] = useState<SavedOrder[]>(loadOrders);
   const [isAddProductDialogOpen, setIsAddProductDialogOpen] = useState(false);
   const [isEditProductDialogOpen, setIsEditProductDialogOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -74,6 +76,16 @@ export default function Admin() {
   const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const refreshOrders = () => setOrders(loadOrders());
+    window.addEventListener('dripster:orders-updated', refreshOrders);
+    window.addEventListener('storage', refreshOrders);
+    return () => {
+      window.removeEventListener('dripster:orders-updated', refreshOrders);
+      window.removeEventListener('storage', refreshOrders);
+    };
+  }, []);
   
   // Redirect if not admin
   useEffect(() => {
@@ -86,12 +98,6 @@ export default function Admin() {
   const { data: products, isLoading: isLoadingProducts } = useQuery<Product[]>({
     queryKey: ['/api/products/admin'],
     enabled: isAuthenticated && user?.role === 'admin',
-  });
-  
-  // Fetch orders
-  const { data: orders, isLoading: isLoadingOrders } = useQuery<Order[]>({
-    queryKey: ['/api/orders/admin'],
-    enabled: isAuthenticated && user?.role === 'admin' && activeTab === 'orders',
   });
   
   // Add product mutation
@@ -157,28 +163,6 @@ export default function Admin() {
     onError: (error: Error) => {
       toast({
         title: 'Failed to delete product',
-        description: error.message || 'Please try again',
-        variant: 'destructive',
-      });
-    }
-  });
-  
-  // Update order status mutation
-  const updateOrderStatusMutation = useMutation({
-    mutationFn: async ({ id, status }: { id: number, status: string }) => {
-      const response = await apiRequest('PATCH', `/api/orders/${id}`, { status });
-      return await response.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/orders/admin'] });
-      toast({
-        title: 'Order Updated',
-        description: 'The order status has been updated successfully',
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: 'Failed to update order',
         description: error.message || 'Please try again',
         variant: 'destructive',
       });
@@ -271,8 +255,11 @@ export default function Admin() {
   };
   
   // Handle updating order status
-  const handleUpdateOrderStatus = (id: number, status: string) => {
-    updateOrderStatusMutation.mutate({ id, status });
+  const handleUpdateOrderStatus = (id: string, status: SavedOrder['status']) => {
+    const updated = orders.map(order => order.id === id ? { ...order, status } : order);
+    saveOrders(updated);
+    setOrders(updated);
+    toast({ title: 'Order updated', description: 'The status is saved in this browser.' });
   };
   
   // Handle add product form submission
@@ -489,11 +476,8 @@ export default function Admin() {
                 border: '1px solid rgba(255, 255, 255, 0.1)'
               }}
             >
-              {isLoadingOrders ? (
-                <div className="p-6 text-center">
-                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-                  <p className="mt-2">Loading orders...</p>
-                </div>
+              {orders.length === 0 ? (
+                <div className="p-8 text-center text-[#BBBBBB]">No browser-saved orders yet.</div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">
@@ -508,15 +492,15 @@ export default function Admin() {
                       </tr>
                     </thead>
                     <tbody>
-                      {orders?.map(order => (
+                      {orders.map(order => (
                         <tr key={order.id} className="border-b border-[rgba(255,255,255,0.1)] hover:bg-[rgba(255,255,255,0.05)]">
                           <td className="py-3 px-4">#{order.id}</td>
-                          <td className="py-3 px-4">{order.shippingAddress.fullName}</td>
+                          <td className="py-3 px-4">{order.address.fullName}</td>
                           <td className="py-3 px-4">{formatDate(order.createdAt)}</td>
                           <td className="py-3 px-4 text-right">{formatPrice(order.total)}</td>
                           <td className="py-3 px-4 text-center">
                             <span className={`px-2 py-1 rounded-full text-xs ${
-                              order.status === 'pending' ? 'bg-yellow-500/20 text-yellow-500' :
+                              order.status === 'confirmed' ? 'bg-emerald-500/20 text-emerald-300' :
                               order.status === 'processing' ? 'bg-blue-500/20 text-blue-500' :
                               order.status === 'shipped' ? 'bg-purple-500/20 text-purple-500' :
                               order.status === 'delivered' ? 'bg-green-500/20 text-green-500' :
@@ -527,14 +511,14 @@ export default function Admin() {
                           </td>
                           <td className="py-3 px-4 text-center">
                             <Select 
-                              defaultValue={order.status}
-                              onValueChange={(value) => handleUpdateOrderStatus(order.id, value)}
+                              value={order.status}
+                              onValueChange={(value) => handleUpdateOrderStatus(order.id, value as SavedOrder['status'])}
                             >
                               <SelectTrigger className="w-[130px] h-8 text-xs bg-[rgba(42,42,42,0.7)] border-[rgba(255,255,255,0.1)]">
                                 <SelectValue placeholder="Change status" />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="pending">Pending</SelectItem>
+                                <SelectItem value="confirmed">Confirmed</SelectItem>
                                 <SelectItem value="processing">Processing</SelectItem>
                                 <SelectItem value="shipped">Shipped</SelectItem>
                                 <SelectItem value="delivered">Delivered</SelectItem>

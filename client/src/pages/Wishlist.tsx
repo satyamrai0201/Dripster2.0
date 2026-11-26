@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { formatPrice } from '@/lib/utils';
 import { Size } from '@/types';
@@ -13,88 +13,21 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { useWishlist } from '@/context/WishlistContext';
+import { useCart } from '@/context/CartContext';
 
 export default function Wishlist() {
-  // Use localStorage for wishlist
-  const [wishlist, setWishlist] = useState<any[]>([]);
-  const [filteredWishlist, setFilteredWishlist] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
-  
-  // Get wishlist from localStorage on component mount
-  useEffect(() => {
-    try {
-      const wishlistString = localStorage.getItem('dripster-wishlist');
-      if (wishlistString) {
-        const parsedWishlist = JSON.parse(wishlistString);
-        setWishlist(parsedWishlist);
-        setFilteredWishlist(parsedWishlist);
-      }
-      setIsLoading(false);
-    } catch (error) {
-      console.error("Error loading wishlist from localStorage:", error);
-      setIsLoading(false);
-    }
-  }, []);
-  
-  // Filter wishlist items when search query changes
-  useEffect(() => {
-    if (searchQuery.trim() === "") {
-      setFilteredWishlist(wishlist);
-    } else {
-      const query = searchQuery.toLowerCase();
-      const filtered = wishlist.filter((item) => 
-        item.name.toLowerCase().includes(query) || 
-        item.description.toLowerCase().includes(query) ||
-        item.category.toLowerCase().includes(query) ||
-        (item.tags && item.tags.some((tag: string) => tag.toLowerCase().includes(query)))
-      );
-      setFilteredWishlist(filtered);
-    }
+  const { wishlist, isLoading, removeFromWishlist } = useWishlist();
+  const { addToCart } = useCart();
+  const filteredWishlist = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return wishlist;
+    return wishlist.filter(item => item.name.toLowerCase().includes(query)
+      || item.description.toLowerCase().includes(query)
+      || item.category.toLowerCase().includes(query)
+      || item.tags?.some(tag => tag.toLowerCase().includes(query)));
   }, [searchQuery, wishlist]);
-  
-  // Function to remove item from wishlist
-  const removeFromWishlist = (productId: number) => {
-    try {
-      const newWishlist = wishlist.filter(item => item.id !== productId);
-      setWishlist(newWishlist);
-      localStorage.setItem('dripster-wishlist', JSON.stringify(newWishlist));
-    } catch (error) {
-      console.error("Error removing item from wishlist:", error);
-    }
-  };
-  
-  // Function to add item to cart
-  const addToCart = (product: any, quantity: number, size: Size) => {
-    try {
-      // Get existing cart from local storage
-      const cartString = localStorage.getItem('dripster-cart');
-      let cart = cartString ? JSON.parse(cartString) : [];
-      
-      // Check if product with same size already exists in cart
-      const existingItemIndex = cart.findIndex(
-        (item: any) => item.product.id === product.id && item.size === size
-      );
-      
-      if (existingItemIndex >= 0) {
-        // Update quantity if already in cart
-        cart[existingItemIndex].quantity += quantity;
-      } else {
-        // Add new item to cart
-        cart.push({
-          product,
-          quantity,
-          size,
-          color: undefined
-        });
-      }
-      
-      // Save updated cart back to local storage
-      localStorage.setItem('dripster-cart', JSON.stringify(cart));
-    } catch (error) {
-      console.error("Error adding item to cart:", error);
-    }
-  };
   const [selectedSizes, setSelectedSizes] = useState<Record<number, Size>>({});
 
   // Handle adding item to cart
