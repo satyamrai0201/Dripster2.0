@@ -26,7 +26,7 @@ The Supabase URL and Firebase project ID are each entered once: the API reuses `
 
 Before using the store, run `supabase/migrations/20261126000000_store_tables.sql` in the Supabase SQL Editor. In Firebase Console, enable Google under **Authentication → Sign-in method**. After the first Vercel deployment, add its exact domain under **Authentication → Settings → Authorized domains**.
 
-The server verifies Firebase ID tokens and stores account, address, order, wishlist, and wardrobe data through Supabase. Checkout currently supports Cash on Delivery; online payment details are not collected.
+The server verifies Firebase ID tokens and uses the existing `users`, `addresses`, `orders`, `wishlist`, and `wardrobe` tables through Supabase. The migration adds Firebase account linking to `users`, creates `wardrobe` only if missing, and secures private tables. Cart contents stay in the browser until checkout; checkout currently supports Cash on Delivery, so the app does not collect or store card details.
 
 ## Local environment files
 

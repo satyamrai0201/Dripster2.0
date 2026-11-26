@@ -40,25 +40,38 @@ export class SupabaseStorage implements IStorage {
   }
 
   async getOrCreateFirebaseUser(identity: FirebaseIdentity): Promise<User> {
-    const existing = await this.client.from("app_users").select("*")
+    const existing = await this.client.from("users").select("*")
       .eq("firebase_uid", identity.uid).maybeSingle();
 
     if (existing.error) throw new Error(existing.error.message);
     if (existing.data) {
       const current = fromDatabase<User>(existing.data);
       const patch: Partial<User> = {
+        firebaseUid: identity.uid,
         name: identity.name || current.name,
         email: identity.email || current.email,
         profilePicture: identity.picture || current.profilePicture,
       };
       if (identity.role === "admin") patch.role = "admin";
-      const updated = await this.client.from("app_users").update(toDatabase(patch))
+      const updated = await this.client.from("users").update(toDatabase(patch))
         .eq("id", current.id).select("*").single();
       return unwrap<User>(updated);
     }
 
     const email = identity.email || `${identity.uid}@firebase.local`;
-    const inserted = await this.client.from("app_users").insert({
+    if (identity.email) {
+      const byEmail = await this.client.from("users").select("*").ilike("email", identity.email).maybeSingle();
+      if (byEmail.error) throw new Error(byEmail.error.message);
+      if (byEmail.data) {
+        const linked = await this.client.from("users").update({
+          firebase_uid: identity.uid,
+          name: identity.name || byEmail.data.name,
+          profile_picture: identity.picture || byEmail.data.profile_picture,
+        }).eq("id", byEmail.data.id).select("*").single();
+        return unwrap<User>(linked);
+      }
+    }
+    const inserted = await this.client.from("users").insert({
       firebase_uid: identity.uid,
       email,
       name: identity.name || email,
@@ -69,25 +82,25 @@ export class SupabaseStorage implements IStorage {
   }
 
   async getUser(id: number): Promise<User | undefined> {
-    const result = await this.client.from("app_users").select("*").eq("id", id).maybeSingle();
+    const result = await this.client.from("users").select("*").eq("id", id).maybeSingle();
     if (result.error) throw new Error(result.error.message);
     return result.data ? fromDatabase<User>(result.data) : undefined;
   }
 
   async getUserByEmail(email: string): Promise<User | undefined> {
-    const result = await this.client.from("app_users").select("*").ilike("email", email).maybeSingle();
+    const result = await this.client.from("users").select("*").ilike("email", email).maybeSingle();
     if (result.error) throw new Error(result.error.message);
     return result.data ? fromDatabase<User>(result.data) : undefined;
   }
 
   async getUserByGoogleId(googleId: string): Promise<User | undefined> {
-    const result = await this.client.from("app_users").select("*").eq("google_id", googleId).maybeSingle();
+    const result = await this.client.from("users").select("*").eq("google_id", googleId).maybeSingle();
     if (result.error) throw new Error(result.error.message);
     return result.data ? fromDatabase<User>(result.data) : undefined;
   }
 
   async createUser(user: InsertUser): Promise<User> {
-    const result = await this.client.from("app_users").insert({
+    const result = await this.client.from("users").insert({
       firebase_uid: `legacy-${randomUUID()}`,
       ...toDatabase(user) as Record<string, unknown>,
     }).select("*").single();
@@ -95,7 +108,7 @@ export class SupabaseStorage implements IStorage {
   }
 
   async updateUser(id: number, user: Partial<User>): Promise<User | undefined> {
-    const result = await this.client.from("app_users").update(toDatabase(user))
+    const result = await this.client.from("users").update(toDatabase(user))
       .eq("id", id).select("*").maybeSingle();
     if (result.error) throw new Error(result.error.message);
     return result.data ? fromDatabase<User>(result.data) : undefined;
@@ -174,25 +187,25 @@ export class SupabaseStorage implements IStorage {
   }
 
   async getOrders(userId: number): Promise<Order[]> {
-    const result = await this.client.from("app_orders").select("*").eq("user_id", userId)
+    const result = await this.client.from("orders").select("*").eq("user_id", userId)
       .order("created_at", { ascending: false });
     return unwrap<unknown[]>(result).map(row => fromDatabase<Order>(row));
   }
 
   async getAllOrders(): Promise<Order[]> {
-    const result = await this.client.from("app_orders").select("*").order("created_at", { ascending: false });
+    const result = await this.client.from("orders").select("*").order("created_at", { ascending: false });
     return unwrap<unknown[]>(result).map(row => fromDatabase<Order>(row));
   }
 
   async getOrder(id: number): Promise<Order | undefined> {
-    const result = await this.client.from("app_orders").select("*").eq("id", id).maybeSingle();
+    const result = await this.client.from("orders").select("*").eq("id", id).maybeSingle();
     if (result.error) throw new Error(result.error.message);
     return result.data ? fromDatabase<Order>(result.data) : undefined;
   }
 
   async createOrder(order: InsertOrder): Promise<Order> {
     const items = typeof order.items === "string" ? JSON.parse(order.items) : order.items;
-    const result = await this.client.from("app_orders").insert({ ...toDatabase({ ...order, items }) as Record<string, unknown> })
+    const result = await this.client.from("orders").insert({ ...toDatabase({ ...order, items }) as Record<string, unknown> })
       .select("*").single();
     const created = unwrap<Order>(result);
     const orderItems = Array.isArray(items) ? items as Array<{ product?: { id?: number } }> : [];
@@ -202,23 +215,23 @@ export class SupabaseStorage implements IStorage {
   }
 
   async updateOrderStatus(id: number, status: string): Promise<Order | undefined> {
-    const result = await this.client.from("app_orders").update({ status, updated_at: new Date().toISOString() })
+    const result = await this.client.from("orders").update({ status, updated_at: new Date().toISOString() })
       .eq("id", id).select("*").maybeSingle();
     if (result.error) throw new Error(result.error.message);
     return result.data ? fromDatabase<Order>(result.data) : undefined;
   }
 
   async getWishlistItems(userId: number): Promise<Product[]> {
-    const result = await this.client.from("app_wishlist").select("products(*)").eq("user_id", userId);
+    const result = await this.client.from("wishlist").select("products(*)").eq("user_id", userId);
     return unwrap<Array<{ products: unknown }>>(result).map(row => fromDatabase<Product>(row.products));
   }
 
   async addToWishlist(item: InsertWishlistItem): Promise<WishlistItem> {
-    const result = await this.client.from("app_wishlist").upsert(toDatabase(item), {
+    const result = await this.client.from("wishlist").upsert(toDatabase(item), {
       onConflict: "user_id,product_id", ignoreDuplicates: true,
     }).select("*").single();
     if (result.error?.code === "PGRST116") {
-      const existing = await this.client.from("app_wishlist").select("*")
+      const existing = await this.client.from("wishlist").select("*")
         .match(toDatabase(item) as Record<string, unknown>).single();
       return unwrap<WishlistItem>(existing);
     }
@@ -226,30 +239,30 @@ export class SupabaseStorage implements IStorage {
   }
 
   async removeFromWishlist(userId: number, productId: number): Promise<boolean> {
-    const result = await this.client.from("app_wishlist").delete()
+    const result = await this.client.from("wishlist").delete()
       .eq("user_id", userId).eq("product_id", productId).select("id");
     if (result.error) throw new Error(result.error.message);
     return Boolean(result.data?.length);
   }
 
   async isInWishlist(userId: number, productId: number): Promise<boolean> {
-    const result = await this.client.from("app_wishlist").select("id", { count: "exact", head: true })
+    const result = await this.client.from("wishlist").select("id", { count: "exact", head: true })
       .eq("user_id", userId).eq("product_id", productId);
     if (result.error) throw new Error(result.error.message);
     return Boolean(result.count);
   }
 
   async getWardrobeItems(userId: number): Promise<Product[]> {
-    const result = await this.client.from("app_wardrobe").select("products(*)").eq("user_id", userId);
+    const result = await this.client.from("wardrobe").select("products(*)").eq("user_id", userId);
     return unwrap<Array<{ products: unknown }>>(result).map(row => fromDatabase<Product>(row.products));
   }
 
   async addToWardrobe(item: InsertWardrobeItem): Promise<WardrobeItem> {
-    const result = await this.client.from("app_wardrobe").upsert(toDatabase(item), {
+    const result = await this.client.from("wardrobe").upsert(toDatabase(item), {
       onConflict: "user_id,product_id", ignoreDuplicates: true,
     }).select("*").single();
     if (result.error?.code === "PGRST116") {
-      const existing = await this.client.from("app_wardrobe").select("*")
+      const existing = await this.client.from("wardrobe").select("*")
         .match(toDatabase(item) as Record<string, unknown>).single();
       return unwrap<WardrobeItem>(existing);
     }
@@ -257,25 +270,25 @@ export class SupabaseStorage implements IStorage {
   }
 
   async getUserAddresses(userId: number): Promise<Address[]> {
-    const result = await this.client.from("app_addresses").select("*").eq("user_id", userId)
+    const result = await this.client.from("addresses").select("*").eq("user_id", userId)
       .order("created_at", { ascending: false });
     return unwrap<unknown[]>(result).map(row => fromDatabase<Address>(row));
   }
 
   async createAddress(address: InsertAddress): Promise<Address> {
-    const result = await this.client.from("app_addresses").insert(toDatabase(address)).select("*").single();
+    const result = await this.client.from("addresses").insert(toDatabase(address)).select("*").single();
     return unwrap<Address>(result);
   }
 
   async updateAddress(id: number, address: Partial<Address>): Promise<Address | undefined> {
-    const result = await this.client.from("app_addresses").update(toDatabase(address))
+    const result = await this.client.from("addresses").update(toDatabase(address))
       .eq("id", id).select("*").maybeSingle();
     if (result.error) throw new Error(result.error.message);
     return result.data ? fromDatabase<Address>(result.data) : undefined;
   }
 
   async deleteAddress(id: number): Promise<boolean> {
-    const result = await this.client.from("app_addresses").delete().eq("id", id).select("id");
+    const result = await this.client.from("addresses").delete().eq("id", id).select("id");
     if (result.error) throw new Error(result.error.message);
     return Boolean(result.data?.length);
   }

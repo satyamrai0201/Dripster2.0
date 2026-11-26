@@ -222,6 +222,7 @@ export class MemStorage implements IStorage {
     const now = new Date();
     const user: User = {
       ...userData,
+      firebaseUid: userData.firebaseUid ?? null,
       role: userData.role ?? "user",
       password: userData.password ?? null,
       profilePicture: userData.profilePicture ?? null,
