@@ -6,6 +6,7 @@ import type {
   WardrobeItem, InsertWardrobeItem,
   Address, InsertAddress
 } from "@shared/schema";
+import { randomUUID } from "node:crypto";
 import { Gender, ProductCategory, Size } from "../client/src/types";
 import { getProductsData } from "./data/products";
 import type { FirebaseIdentity } from "./auth/firebaseIdToken";
@@ -16,11 +17,11 @@ import "./env";
 export interface IStorage {
   getOrCreateFirebaseUser(identity: FirebaseIdentity): Promise<User>;
   // User methods
-  getUser(id: number): Promise<User | undefined>;
+  getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
   getUserByGoogleId(googleId: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
-  updateUser(id: number, userData: Partial<User>): Promise<User | undefined>;
+  updateUser(id: string, userData: Partial<User>): Promise<User | undefined>;
   
   // Product methods
   getProducts(params?: {
@@ -44,44 +45,43 @@ export interface IStorage {
   deleteProduct(id: number): Promise<boolean>;
   
   // Order methods
-  getOrders(userId: number): Promise<Order[]>;
+  getOrders(userId: string): Promise<Order[]>;
   getAllOrders(): Promise<Order[]>;
   getOrder(id: number): Promise<Order | undefined>;
   createOrder(order: InsertOrder): Promise<Order>;
   updateOrderStatus(id: number, status: string): Promise<Order | undefined>;
   
   // Wishlist methods
-  getWishlistItems(userId: number): Promise<Product[]>;
+  getWishlistItems(userId: string): Promise<Product[]>;
   addToWishlist(wishlistItem: InsertWishlistItem): Promise<WishlistItem>;
-  removeFromWishlist(userId: number, productId: number): Promise<boolean>;
-  isInWishlist(userId: number, productId: number): Promise<boolean>;
+  removeFromWishlist(userId: string, productId: number): Promise<boolean>;
+  isInWishlist(userId: string, productId: number): Promise<boolean>;
   
   // Wardrobe methods
-  getWardrobeItems(userId: number): Promise<Product[]>;
+  getWardrobeItems(userId: string): Promise<Product[]>;
   addToWardrobe(wardrobeItem: InsertWardrobeItem): Promise<WardrobeItem>;
   
   // Address methods
-  getUserAddresses(userId: number): Promise<Address[]>;
+  getUserAddresses(userId: string): Promise<Address[]>;
   createAddress(address: InsertAddress): Promise<Address>;
   updateAddress(id: number, addressData: Partial<Address>): Promise<Address | undefined>;
   deleteAddress(id: number): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<number, User>;
+  private users: Map<string, User>;
   private products: Map<number, Product>;
   private orders: Map<number, Order>;
   private wishlistItems: Map<number, WishlistItem>;
   private wardrobeItems: Map<number, WardrobeItem>;
   private addresses: Map<number, Address>;
   
-  private nextUserId: number;
   private nextProductId: number;
   private nextOrderId: number;
   private nextWishlistId: number;
   private nextWardrobeId: number;
   private nextAddressId: number;
-  private firebaseUserIds: Map<string, number>;
+  private firebaseUserIds: Map<string, string>;
 
   constructor() {
     this.users = new Map();
@@ -91,7 +91,6 @@ export class MemStorage implements IStorage {
     this.wardrobeItems = new Map();
     this.addresses = new Map();
     
-    this.nextUserId = 1;
     this.nextProductId = 1;
     this.nextOrderId = 1;
     this.nextWishlistId = 1;
@@ -195,7 +194,7 @@ export class MemStorage implements IStorage {
     return user;
   }
 
-  async getUser(id: number): Promise<User | undefined> {
+  async getUser(id: string): Promise<User | undefined> {
     return this.users.get(id);
   }
   
@@ -218,7 +217,7 @@ export class MemStorage implements IStorage {
   }
   
   async createUser(userData: InsertUser): Promise<User> {
-    const id = this.nextUserId++;
+    const id = randomUUID();
     const now = new Date();
     const user: User = {
       ...userData,
@@ -235,7 +234,7 @@ export class MemStorage implements IStorage {
     return user;
   }
   
-  async updateUser(id: number, userData: Partial<User>): Promise<User | undefined> {
+  async updateUser(id: string, userData: Partial<User>): Promise<User | undefined> {
     const user = this.users.get(id);
     if (!user) {
       return undefined;
@@ -407,7 +406,7 @@ export class MemStorage implements IStorage {
   }
   
   // Order methods
-  async getOrders(userId: number): Promise<Order[]> {
+  async getOrders(userId: string): Promise<Order[]> {
     return Array.from(this.orders.values())
       .filter(order => order.userId === userId)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -463,7 +462,7 @@ export class MemStorage implements IStorage {
   }
   
   // Wishlist methods
-  async getWishlistItems(userId: number): Promise<Product[]> {
+  async getWishlistItems(userId: string): Promise<Product[]> {
     const wishlistIds = Array.from(this.wishlistItems.values())
       .filter(item => item.userId === userId)
       .map(item => item.productId);
@@ -496,7 +495,7 @@ export class MemStorage implements IStorage {
     return newItem;
   }
   
-  async removeFromWishlist(userId: number, productId: number): Promise<boolean> {
+  async removeFromWishlist(userId: string, productId: number): Promise<boolean> {
     const itemToDelete = Array.from(this.wishlistItems.values())
       .find(item => item.userId === userId && item.productId === productId);
     
@@ -507,13 +506,13 @@ export class MemStorage implements IStorage {
     return this.wishlistItems.delete(itemToDelete.id);
   }
   
-  async isInWishlist(userId: number, productId: number): Promise<boolean> {
+  async isInWishlist(userId: string, productId: number): Promise<boolean> {
     return Array.from(this.wishlistItems.values())
       .some(item => item.userId === userId && item.productId === productId);
   }
   
   // Wardrobe methods
-  async getWardrobeItems(userId: number): Promise<Product[]> {
+  async getWardrobeItems(userId: string): Promise<Product[]> {
     const wardrobeIds = Array.from(this.wardrobeItems.values())
       .filter(item => item.userId === userId)
       .map(item => item.productId);
@@ -547,7 +546,7 @@ export class MemStorage implements IStorage {
   }
   
   // Address methods
-  async getUserAddresses(userId: number): Promise<Address[]> {
+  async getUserAddresses(userId: string): Promise<Address[]> {
     return Array.from(this.addresses.values())
       .filter(address => address.userId === userId);
   }

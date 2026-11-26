@@ -1,10 +1,10 @@
-import { pgTable, text, serial, integer, boolean, timestamp, json, unique } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, json, unique, uuid } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
 // Users Table
 export const users = pgTable("users", {
-  id: serial("id").primaryKey(),
+  id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   firebaseUid: text("firebase_uid").unique(),
@@ -55,7 +55,7 @@ export const insertProductSchema = createInsertSchema(products).omit({
 // Addresses Table
 export const addresses = pgTable("addresses", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
   fullName: text("full_name").notNull(),
   addressLine1: text("address_line1").notNull(),
   addressLine2: text("address_line2"),
@@ -78,7 +78,7 @@ export const insertAddressSchema = createInsertSchema(addresses).omit({
 // Orders Table
 export const orders = pgTable("orders", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
   items: json("items").notNull(),
   total: integer("total").notNull(),
   status: text("status").notNull().default("pending"),
@@ -97,7 +97,7 @@ export const insertOrderSchema = createInsertSchema(orders).omit({
 // Wishlist Table
 export const wishlist = pgTable("wishlist", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
   productId: integer("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => {
@@ -115,7 +115,7 @@ export const insertWishlistSchema = createInsertSchema(wishlist).omit({
 // Wardrobe Table (for purchased items)
 export const wardrobe = pgTable("wardrobe", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
   productId: integer("product_id").notNull().references(() => products.id, { onDelete: 'cascade' }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => {

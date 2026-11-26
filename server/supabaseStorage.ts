@@ -81,7 +81,7 @@ export class SupabaseStorage implements IStorage {
     return unwrap<User>(inserted);
   }
 
-  async getUser(id: number): Promise<User | undefined> {
+  async getUser(id: string): Promise<User | undefined> {
     const result = await this.client.from("users").select("*").eq("id", id).maybeSingle();
     if (result.error) throw new Error(result.error.message);
     return result.data ? fromDatabase<User>(result.data) : undefined;
@@ -107,7 +107,7 @@ export class SupabaseStorage implements IStorage {
     return unwrap<User>(result);
   }
 
-  async updateUser(id: number, user: Partial<User>): Promise<User | undefined> {
+  async updateUser(id: string, user: Partial<User>): Promise<User | undefined> {
     const result = await this.client.from("users").update(toDatabase(user))
       .eq("id", id).select("*").maybeSingle();
     if (result.error) throw new Error(result.error.message);
@@ -186,7 +186,7 @@ export class SupabaseStorage implements IStorage {
     return Boolean(result.data?.length);
   }
 
-  async getOrders(userId: number): Promise<Order[]> {
+  async getOrders(userId: string): Promise<Order[]> {
     const result = await this.client.from("orders").select("*").eq("user_id", userId)
       .order("created_at", { ascending: false });
     return unwrap<unknown[]>(result).map(row => fromDatabase<Order>(row));
@@ -221,7 +221,7 @@ export class SupabaseStorage implements IStorage {
     return result.data ? fromDatabase<Order>(result.data) : undefined;
   }
 
-  async getWishlistItems(userId: number): Promise<Product[]> {
+  async getWishlistItems(userId: string): Promise<Product[]> {
     const result = await this.client.from("wishlist").select("products(*)").eq("user_id", userId);
     return unwrap<Array<{ products: unknown }>>(result).map(row => fromDatabase<Product>(row.products));
   }
@@ -238,21 +238,21 @@ export class SupabaseStorage implements IStorage {
     return unwrap<WishlistItem>(result);
   }
 
-  async removeFromWishlist(userId: number, productId: number): Promise<boolean> {
+  async removeFromWishlist(userId: string, productId: number): Promise<boolean> {
     const result = await this.client.from("wishlist").delete()
       .eq("user_id", userId).eq("product_id", productId).select("id");
     if (result.error) throw new Error(result.error.message);
     return Boolean(result.data?.length);
   }
 
-  async isInWishlist(userId: number, productId: number): Promise<boolean> {
+  async isInWishlist(userId: string, productId: number): Promise<boolean> {
     const result = await this.client.from("wishlist").select("id", { count: "exact", head: true })
       .eq("user_id", userId).eq("product_id", productId);
     if (result.error) throw new Error(result.error.message);
     return Boolean(result.count);
   }
 
-  async getWardrobeItems(userId: number): Promise<Product[]> {
+  async getWardrobeItems(userId: string): Promise<Product[]> {
     const result = await this.client.from("wardrobe").select("products(*)").eq("user_id", userId);
     return unwrap<Array<{ products: unknown }>>(result).map(row => fromDatabase<Product>(row.products));
   }
@@ -269,7 +269,7 @@ export class SupabaseStorage implements IStorage {
     return unwrap<WardrobeItem>(result);
   }
 
-  async getUserAddresses(userId: number): Promise<Address[]> {
+  async getUserAddresses(userId: string): Promise<Address[]> {
     const result = await this.client.from("addresses").select("*").eq("user_id", userId)
       .order("created_at", { ascending: false });
     return unwrap<unknown[]>(result).map(row => fromDatabase<Address>(row));

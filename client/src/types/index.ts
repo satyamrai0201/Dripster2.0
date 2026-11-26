@@ -39,7 +39,7 @@ export interface CartItem {
 
 export interface Order {
   id: number;
-  userId: number;
+  userId: string;
   items: CartItem[];
   total: number;
   status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
@@ -60,7 +60,7 @@ export interface Address {
 }
 
 export interface User {
-  id: number;
+  id: string;
   name: string;
   email: string;
   profilePicture?: string;

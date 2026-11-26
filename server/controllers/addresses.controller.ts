@@ -3,7 +3,7 @@ import { insertAddressSchema } from "@shared/schema";
 import { storage } from "../storage";
 
 const router = express.Router();
-const owner = (req: express.Request) => Number((req.user as { id: number }).id);
+const owner = (req: express.Request) => String((req.user as { id: string }).id);
 
 router.get("/", async (req, res, next) => {
   try { res.json(await storage.getUserAddresses(owner(req))); } catch (error) { next(error); }
