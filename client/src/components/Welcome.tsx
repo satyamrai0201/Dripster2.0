@@ -45,8 +45,16 @@ const taglines = [
   "Elevate Your Street Game",
 ]; // Keeping the taglines array as provided
 
+const hasSeenWelcome = () => {
+  try {
+    return typeof window === 'undefined' || window.localStorage.getItem('dripster-welcome-seen') === 'true';
+  } catch {
+    return true;
+  }
+};
+
 const Welcome = () => {
-  const [isVisible, setIsVisible] = useState(true);
+  const [isVisible, setIsVisible] = useState(() => !hasSeenWelcome());
   const [activeItems, setActiveItems] = useState<number[]>([]);
   // Keeping itemPositions initialized with the original generateSpreadPositions
   const [itemPositions] = useState(() => generateSpreadPositions(fashionItems.length));
@@ -55,6 +63,14 @@ const Welcome = () => {
   // No isMobile state or resize effect related to items, as per the provided code structure
 
   useEffect(() => {
+    if (!isVisible) return;
+
+    try {
+      window.localStorage.setItem('dripster-welcome-seen', 'true');
+    } catch {
+      // Keep the welcome animation working when browser storage is unavailable.
+    }
+
     const timer = setTimeout(() => {
       setIsVisible(false);
     }, 5000);
@@ -71,7 +87,7 @@ const Welcome = () => {
       clearTimeout(timer);
       clearInterval(itemInterval);
     };
-  }, []);
+  }, [isVisible]);
 
   // Tagline cycling effect
   useEffect(() => {
