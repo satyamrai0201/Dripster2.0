@@ -1,31 +1,30 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
-import Founder from 'generated-icon.png';
 
 // Sample team member data (replace with your actual team)
 const teamMembers = [
   {
     name: 'Satyam Rai',
     title: 'Founder & CEO',
-    imageUrl: "https://ugazhxyirbgmepggmkqn.supabase.co/storage/v1/object/public/assets/team/ceo.jpg",
+    imageUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=320&h=320&fit=crop&crop=faces",
     bio: 'A visionary leader with a passion for streetwear and community building.',
   },
   {
     name: 'Prashant Kumar',
     title: 'Head of Design',
-    imageUrl: 'https://ugazhxyirbgmepggmkqn.supabase.co/storage/v1/object/public/assets/team/head-design.jpg',
+    imageUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=320&h=320&fit=crop&crop=faces',
     bio: 'Creative mind behind our unique collections, always pushing the boundaries of style.',
   },
   {
     name: 'Prithvi Raj',
     title: 'Chief Technology Officer',
-    imageUrl: 'https://ugazhxyirbgmepggmkqn.supabase.co/storage/v1/object/public/assets/team/cto.jpg',
+    imageUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=320&h=320&fit=crop&crop=faces',
     bio: 'Tech innovator driving digital transformation and enhancing the online shopping experience.',
   },
   {
     name: 'Atharva Mishra',
     title: 'Marketing Manager',
-    imageUrl: 'https://ugazhxyirbgmepggmkqn.supabase.co/storage/v1/object/public/assets/team/marketing.jpg',
+    imageUrl: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=320&h=320&fit=crop&crop=faces',
     bio: 'Responsible for sharing the Dripster story and connecting with our audience.',
   },
 ];
