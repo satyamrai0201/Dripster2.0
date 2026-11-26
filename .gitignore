@@ -1,0 +1,10 @@
+node_modules
+dist
+.firebase/
+.venv/
+.DS_Store
+vite.config.ts.*
+*.tar.gz
+.env
+.env.*
+!.env.example
