@@ -1,6 +1,6 @@
-# Dripster
+# Dripster 2.0
 
-Fashion store built with React, TypeScript, Vite, Firebase Authentication, Express, and Supabase.
+Modern fashion e-commerce app built with React, TypeScript, Vite, Firebase Authentication, Express, and Supabase.
 
 ## Run locally
 
